@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAT Simulator - محاكاة وهمية كاملة</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/framer-motion@9.0.0/dist/framer-motion.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.3/howler.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'dark-bg': '#0f172a',
+                        'dark-panel': '#1e293b',
+                        'dark-border': '#334155',
+                        'primary': '#0ea5e9',
+                        'danger': '#ef4444',
+                        'success': '#10b981',
+                        'terminal-bg': '#020617',
+                    },
+                    fontFamily: {
+                        'tajawal': ['Tajawal', 'sans-serif']
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'hud-pulse': 'hudPulse 2s ease-in-out infinite',
+                        'fade-in': 'fadeIn 0.3s ease-in forwards',
+                        'glow': 'glow 1.5s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        hudPulse: {
+                            '0%, 100%': { opacity: 0.7 },
+                            '50%': { opacity: 0.3 }
+                        },
+                        fadeIn: {
+                            '0%': { opacity: 0, transform: 'translateY(10px)' },
+                            '100%': { opacity: 1, transform: 'translateY(0)' }
+                        },
+                        glow: {
+                            '0%': { boxShadow: '0 0 5px rgba(14, 165, 233, 0.5)' },
+                            '100%': { boxShadow: '0 0 20px rgba(14, 165, 233, 0.8), 0 0 30px rgba(14, 165, 233, 0.6)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(14, 165, 233, 0.05) 0%, transparent 15%),
+                radial-gradient(circle at 90% 80%, rgba(239, 68, 68, 0.05) 0%, transparent 15%);
+        }
+        
+        .hud-effect {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .hud-effect::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, rgba(14, 165, 233, 0.1) 0%, transparent 50%, rgba(14, 165, 233, 0.1) 100%);
+            transform: rotate(30deg);
+            z-index: 0;
+            animation: hudPulse 6s linear infinite;
+        }
+        
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 10px;
+            background: linear-gradient(to bottom, rgba(14, 165, 233, 0.3), transparent);
+            animation: scan 4s linear infinite;
+            z-index: 10;
+        }
+        
+        @keyframes scan {
+            0% { top: -10px; }
+            100% { top: 100%; }
+        }
+        
+        .terminal-text {
+            font-family: 'Courier New', monospace;
+            color: #10b981;
+            text-shadow: 0 0 5px rgba(16, 185, 129, 0.5);
+        }
+        
+        .glow-primary {
+            animation: glow 2s infinite alternate;
+        }
+        
+        .glow-danger {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+        }
+        
+        .grid-lines {
+            background-image: 
+                linear-gradient(rgba(30, 41, 59, 0.3) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(30, 41, 59, 0.3) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        
+        .progress-bar {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .progress-bar::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 20%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            animation: progressGlow 2s linear infinite;
+        }
+        
+        @keyframes progressGlow {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(500%); }
+        }
+        
+        .log-entry {
+            position: relative;
+            border-left: 2px solid #0ea5e9;
+            padding-left: 1rem;
+        }
+        
+        .log-entry::before {
+            content: "";
+            position: absolute;
+            left: -6px;
+            top: 10px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #0ea5e9;
+        }
+        
+        .device-card {
+            transition: all 0.3s ease;
+            border: 1px solid #334155;
+        }
+        
+        .device-card:hover {
+            transform: translateY(-5px);
+            border-color: #0ea5e9;
+            box-shadow: 0 10px 15px -3px rgba(14, 165, 233, 0.1), 0 4px 6px -2px rgba(14, 165, 233, 0.05);
+        }
+        
+        .hud-grid {
+            background-image: 
+                radial-gradient(circle at center, rgba(14, 165, 233, 0.05) 0%, transparent 70%),
+                linear-gradient(rgba(14, 165, 233, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(14, 165, 233, 0.05) 1px, transparent 1px);
+            background-size: 100% 100%, 20px 20px, 20px 20px;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            animation: fadeIn 0.3s forwards;
+        }
+        
+        .attack-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 500;
+            background: radial-gradient(circle, transparent 10%, rgba(239, 68, 68, 0.1) 20%, transparent 30%);
+            animation: attackPulse 0.5s forwards;
+            opacity: 0;
+        }
+        
+        @keyframes attackPulse {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { opacity: 0.7; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+        
+        .code-block {
+            background: rgba(0, 0, 0, 0.5);
+            border-left: 3px solid #0ea5e9;
+            padding: 15px;
+            font-family: monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            margin: 15px 0;
+            overflow-x: auto;
+        }
+        
+        .hacker-text {
+            font-family: 'Courier New', monospace;
+            color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-dark-bg">
+    <!-- تأثيرات الهجوم -->
+    <div id="attackAnimation" class="attack-animation"></div>
+    
+    <!-- شريط التنقل العلوي -->
+    <nav class="bg-dark-panel border-b border-dark-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 flex items-center">
+                        <i data-lucide="shield" class="text-primary w-8 h-8"></i>
+                        <span class="ml-2 text-xl font-bold">RAT <span class="text-primary">Simulator</span></span>
+                    </div>
+                    <div class="hidden md:block">
+                        <div class="ml-10 flex items-baseline space-x-6">
+                            <a href="#" class="text-primary bg-dark-bg px-3 py-2 rounded-md text-sm font-medium">لوحة التحكم</a>
+                            <a href="#attacks" class="text-gray-300 hover:bg-dark-bg hover:text-white px-3 py-2 rounded-md text-sm font-medium">الهجمات</a>
+                            <a href="#devices" class="text-gray-300 hover:bg-dark-bg hover:text-white px-3 py-2 rounded-md text-sm font-medium">الأجهزة</a>
+                            <a href="#terminal" class="text-gray-300 hover:bg-dark-bg hover:text-white px-3 py-2 rounded-md text-sm font-medium">الطرفية</a>
+                            <a href="#about" class="text-gray-300 hover:bg-dark-bg hover:text-white px-3 py-2 rounded-md text-sm font-medium">عن المحاكي</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <div class="ml-3 relative">
+                        <div class="flex items-center space-x-3">
+                            <span class="text-sm text-gray-300">مستخدم: <span class="text-primary">مستخدم_تجريبي</span></span>
+                            <div class="relative">
+                                <div class="w-2 h-2 bg-success rounded-full absolute top-0 right-0 ring-2 ring-dark-bg"></div>
+                                <div class="w-8 h-8 rounded-full bg-gray-600 flex items-center justify-center">
+                                    <i data-lucide="user" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="hud-effect">
+        <div class="scan-line"></div>
+        
+        <!-- المحتوى الرئيسي -->
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <!-- لوحة التحكم -->
+            <section id="dashboard" class="mb-16">
+                <div class="flex items-center justify-between mb-6">
+                    <h1 class="text-2xl font-bold">لوحة التحكم</h1>
+                    <div class="flex items-center space-x-2 text-sm text-gray-400">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span>آخر تحديث: <span class="text-primary">الآن</span></span>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold">الأجهزة النشطة</h3>
+                            <i data-lucide="server" class="text-primary w-6 h-6"></i>
+                        </div>
+                        <div class="text-3xl font-bold text-primary mb-2" id="activeDevices">8</div>
+                        <div class="text-sm text-gray-400 flex items-center">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-success mr-1"></i>
+                            <span>+2 في آخر 24 ساعة</span>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold">الهجمات النشطة</h3>
+                            <i data-lucide="zap" class="text-danger w-6 h-6"></i>
+                        </div>
+                        <div class="text-3xl font-bold text-danger mb-2" id="activeAttacks">3</div>
+                        <div class="text-sm text-gray-400">جارية حالياً</div>
+                    </div>
+                    
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold">البيانات المسربة</h3>
+                            <i data-lucide="database" class="text-success w-6 h-6"></i>
+                        </div>
+                        <div class="text-3xl font-bold text-success mb-2" id="dataExfiltrated">2.1 GB</div>
+                        <div class="text-sm text-gray-400">في آخر 7 أيام</div>
+                    </div>
+                    
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold">الحالة الأمنية</h3>
+                            <i data-lucide="shield" class="text-yellow-500 w-6 h-6"></i>
+                        </div>
+                        <div class="text-3xl font-bold text-yellow-500 mb-2">متوسطة</div>
+                        <div class="text-sm text-gray-400 flex items-center">
+                            <i data-lucide="alert-circle" class="w-4 h-4 text-yellow-500 mr-1"></i>
+                            <span>مطلوب تحديث</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold">نشاط الأجهزة</h3>
+                            <div class="flex space-x-2">
+                                <button class="text-gray-400 hover:text-white">
+                                    <i data-lucide="maximize" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="h-64">
+                            <div class="hud-grid w-full h-full rounded-lg p-4 flex items-end space-x-2">
+                                <div class="w-full bg-primary bg-opacity-20" style="height: 30%"></div>
+                                <div class="w-full bg-primary bg-opacity-40" style="height: 60%"></div>
+                                <div class="w-full bg-primary bg-opacity-60" style="height: 80%"></div>
+                                <div class="w-full bg-primary bg-opacity-80" style="height: 45%"></div>
+                                <div class="w-full bg-primary" style="height: 70%"></div>
+                                <div class="w-full bg-primary bg-opacity-60" style="height: 50%"></div>
+                                <div class="w-full bg-primary bg-opacity-40" style="height: 65%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold">سجلات النظام</h3>
+                            <button class="text-gray-400 hover:text-white" onclick="addRandomLog()">
+                                <i data-lucide="filter" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div class="h-64 overflow-y-auto space-y-3" id="systemLogs">
+                            <div class="log-entry">
+                                <div class="text-sm flex justify-between">
+                                    <span class="text-primary">[SYSTEM]</span>
+                                    <span class="text-gray-500">منذ 2 دقيقة</span>
+                                </div>
+                                <p class="text-sm mt-1">تم اكتشاف جهاز جديد: 192.168.1.15 (Windows 10)</p>
+                            </div>
+                            <div class="log-entry">
+                                <div class="text-sm flex justify-between">
+                                    <span class="text-success">[SUCCESS]</span>
+                                    <span class="text-gray-500">منذ 10 دقائق</span>
+                                </div>
+                                <p class="text-sm mt-1">اكتمل سحب البيانات من جهاز: Samsung Galaxy S22</p>
+                            </div>
+                            <div class="log-entry">
+                                <div class="text-sm flex justify-between">
+                                    <span class="text-danger">[WARNING]</span>
+                                    <span class="text-gray-500">منذ 22 دقيقة</span>
+                                </div>
+                                <p class="text-sm mt-1">جهاز 192.168.1.7 قام بإيقاف تشغيل البرنامج</p>
+                            </div>
+                            <div class="log-entry">
+                                <div class="text-sm flex justify-between">
+                                    <span class="text-primary">[INFO]</span>
+                                    <span class="text-gray-500">منذ 45 دقيقة</span>
+                                </div>
+                                <p class="text-sm mt-1">بدء هجوم DDoS على الهدف: example.com</p>
+                            </div>
+                            <div class="log-entry">
+                                <div class="text-sm flex justify-between">
+                                    <span class="text-yellow-500">[NOTICE]</span>
+                                    <span class="text-gray-500">منذ ساعة واحدة</span>
+                                </div>
+                                <p class="text-sm mt-1">تحديث جديد متاح للإصدار 2.3.1</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- الهجمات -->
+            <section id="attacks" class="mb-16">
+                <h1 class="text-2xl font-bold mb-6">إدارة الهجمات</h1>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center mb-4">
+                            <div class="p-2 bg-red-900 bg-opacity-30 rounded-lg mr-3">
+                                <i data-lucide="flame" class="text-danger w-6 h-6"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">هجوم DDoS</h3>
+                        </div>
+                        <p class="text-gray-400 text-sm mb-4">إغراق الهدف بكميات هائلة من الطلبات لتعطيل الخدمة</p>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs px-2 py-1 bg-danger bg-opacity-20 text-danger rounded">نشط</span>
+                            <button class="px-3 py-1 bg-dark-bg border border-danger text-danger rounded-lg hover:bg-danger hover:text-white transition" onclick="stopAttack('ddos')">إيقاف</button>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center mb-4">
+                            <div class="p-2 bg-blue-900 bg-opacity-30 rounded-lg mr-3">
+                                <i data-lucide="database" class="text-primary w-6 h-6"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">حقن SQL</h3>
+                        </div>
+                        <p class="text-gray-400 text-sm mb-4">استغلال الثغرات للوصول غير المصرح به إلى قواعد البيانات</p>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs px-2 py-1 bg-gray-700 rounded">غير نشط</span>
+                            <button class="px-3 py-1 bg-dark-bg border border-primary text-primary rounded-lg hover:bg-primary hover:text-white transition" onclick="startAttack('sqli')">تشغيل</button>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                        <div class="flex items-center mb-4">
+                            <div class="p-2 bg-purple-900 bg-opacity-30 rounded-lg mr-3">
+                                <i data-lucide="keyboard" class="text-purple-500 w-6 h-6"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">تسجيل الضغطات</h3>
+                        </div>
+                        <p class="text-gray-400 text-sm mb-4">تسجيل جميع ضغطات لوحة المفاتيح على الأجهزة المستهدفة</p>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs px-2 py-1 bg-success bg-opacity-20 text-success rounded">نشط</span>
+                            <button class="px-3 py-1 bg-dark-bg border border-purple-500 text-purple-500 rounded-lg hover:bg-purple-500 hover:text-white transition" onclick="showKeyloggerData()">عرض البيانات</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                    <h3 class="text-lg font-semibold mb-4">تشغيل هجوم جديد</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">نوع الهجوم</label>
+                            <select id="attackType" class="w-full bg-dark-bg border border-dark-border text-white rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                                <option>اختر نوع الهجوم...</option>
+                                <option>هجوم DDoS</option>
+                                <option>حقن SQL</option>
+                                <option>تسجيل الضغطات</option>
+                                <option>تصيد إلكتروني</option>
+                                <option>هجوم القوة الغاشمة</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">الهدف</label>
+                            <input type="text" id="attackTarget" class="w-full bg-dark-bg border border-dark-border text-white rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="example.com أو IP">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">المدة (ثواني)</label>
+                            <input type="number" id="attackDuration" class="w-full bg-dark-bg border border-dark-border text-white rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" value="120">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">الشدة</label>
+                            <div class="flex items-center space-x-2">
+                                <input type="range" min="1" max="100" value="75" id="attackIntensity" class="w-full">
+                                <span class="text-sm text-primary">75%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-6">
+                        <button class="px-6 py-2 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:opacity-90 transition flex items-center glow-primary" onclick="launchAttack()">
+                            <i data-lucide="zap" class="w-4 h-4 mr-2"></i>
+                            بدء الهجوم
+                        </button>
+                        <div class="text-xs text-gray-500 mt-2">
+                            <i data-lucide="info" class="w-3 h-3 inline-block mr-1"></i>
+                            هذا محاكي ولا يتم إرسال أي هجمات حقيقية
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- الأجهزة -->
+            <section id="devices" class="mb-16">
+                <div class="flex items-center justify-between mb-6">
+                    <h1 class="text-2xl font-bold">الأجهزة المتصلة</h1>
+                    <div class="flex space-x-3">
+                        <button class="px-4 py-2 bg-dark-bg border border-dark-border text-white rounded-lg hover:bg-dark-panel transition flex items-center" onclick="refreshDevices()">
+                            <i data-lucide="refresh-cw" class="w-4 h-4 mr-2"></i>
+                            تحديث
+                        </button>
+                        <button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 transition flex items-center" onclick="addNewDevice()">
+                            <i data-lucide="plus" class="w-4 h-4 mr-2"></i>
+                            إضافة جهاز
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="devicesContainer">
+                    <!-- سيتم إضافة الأجهزة ديناميكيًا -->
+                </div>
+            </section>
+            
+            <!-- الطرفية -->
+            <section id="terminal" class="mb-16">
+                <h1 class="text-2xl font-bold mb-6">الطرفية</h1>
+                
+                <div class="bg-terminal-bg border border-gray-800 rounded-xl overflow-hidden">
+                    <div class="flex items-center px-4 py-2 bg-gray-900 border-b border-gray-800">
+                        <div class="flex space-x-1.5 mr-3">
+                            <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                            <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                            <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                        </div>
+                        <div class="text-sm text-gray-400">الطرفية - جلسة المستخدم #1</div>
+                    </div>
+                    <div class="p-4 h-96 overflow-y-auto terminal-text" id="terminalOutput">
+                        <!-- سيتم إضافة المحتوى ديناميكيًا -->
+                    </div>
+                    <div class="px-4 py-2 bg-gray-900 border-t border-gray-800 flex items-center">
+                        <span class="text-green-500 mr-2">$</span>
+                        <input type="text" id="terminalInput" class="w-full bg-transparent text-green-500 focus:outline-none" placeholder="اكتب أمرًا...">
+                    </div>
+                </div>
+            </section>
+            
+            <!-- سحب البيانات -->
+            <section id="exfiltration" class="mb-16">
+                <h1 class="text-2xl font-bold mb-6">سحب البيانات</h1>
+                
+                <div class="bg-dark-panel p-6 rounded-xl border border-dark-border">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div>
+                            <h3 class="text-lg font-semibold mb-4">جهاز المصدر</h3>
+                            <div class="bg-dark-bg p-4 rounded-lg border border-dark-border">
+                                <div class="flex items-center mb-3">
+                                    <div class="p-2 bg-blue-900 bg-opacity-30 rounded-lg mr-3">
+                                        <i data-lucide="monitor" class="text-primary w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-medium">Windows-PC (192.168.1.5)</h4>
+                                        <p class="text-sm text-gray-400">Windows 10 Pro</p>
+                                    </div>
+                                </div>
+                                <button class="w-full mt-2 px-4 py-2 bg-dark-panel border border-primary text-primary rounded-lg hover:bg-primary hover:text-white transition">
+                                    تغيير الجهاز
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h3 class="text-lg font-semibold mb-4">نوع البيانات</h3>
+                            <div class="space-y-3">
+                                <label class="flex items-center p-3 bg-dark-bg border border-dark-border rounded-lg cursor-pointer">
+                                    <input type="checkbox" class="form-checkbox text-primary rounded" checked>
+                                    <span class="ml-3">كلمات المرور والمعلومات الحساسة</span>
+                                </label>
+                                <label class="flex items-center p-3 bg-dark-bg border border-dark-border rounded-lg cursor-pointer">
+                                    <input type="checkbox" class="form-checkbox text-primary rounded" checked>
+                                    <span class="ml-3">سجل المتصفح والكوكيز</span>
+                                </label>
+                                <label class="flex items-center p-3 bg-dark-bg border border-dark-border rounded-lg cursor-pointer">
+                                    <input type="checkbox" class="form-checkbox text-primary rounded">
+                                    <span class="ml-3">الملفات والمستندات</span>
+                                </label>
+                                <label class="flex items-center p-3 bg-dark-bg border border-dark-border rounded-lg cursor-pointer">
+                                    <input type="checkbox" class="form-checkbox text-primary rounded">
+                                    <span class="ml-3">سجلات الدردشة والمراسلات</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold mb-4">تقدم السحب</h3>
+                        <div class="bg-dark-bg p-4 rounded-lg border border-dark-border">
+                            <div class="flex justify-between text-sm mb-2">
+                                <span>جاري سحب البيانات...</span>
+                                <span id="exfiltrationProgress">42%</span>
+                            </div>
+                            <div class="w-full h-3 bg-gray-800 rounded-full">
+                                <div class="h-3 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full progress-bar" style="width: 42%" id="exfiltrationBar"></div>
+                            </div>
+                            <div class="mt-3 text-sm text-gray-400">
+                                <i data-lucide="info" class="w-4 h-4 inline-block mr-1"></i>
+                                تم سحب <span id="exfiltratedSize">1.2 GB</span> من أصل 2.8 GB
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex space-x-3">
+                        <button class="px-6 py-2 bg-gradient-to-r from-blue-600 to-blue-800 text-white rounded-lg hover:opacity-90 transition flex items-center" onclick="startExfiltration()">
+                            <i data-lucide="download" class="w-4 h-4 mr-2"></i>
+                            بدء السحب
+                        </button>
+                        <button class="px-6 py-2 bg-dark-bg border border-danger text-danger rounded-lg hover:bg-danger hover:text-white transition flex items-center" onclick="cancelExfiltration()">
+                            <i data-lucide="x" class="w-4 h-4 mr-2"></i>
+                            إلغاء
+                        </button>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- عن المحاكي -->
+            <section id="about" class="mb-16">
+                <h1 class="text-2xl font-bold mb-6">عن المحاكي</h1>
+                
+                <div class="bg-dark-panel p-8 rounded-xl border border-dark-border">
+                    <div class="flex items-center mb-6">
+                        <i data-lucide="shield" class="text-primary w-10 h-10 mr-4"></i>
+                        <div>
+                            <h2 class="text-2xl font-bold">RAT Simulator</h2>
+                            <p class="text-gray-400">الإصدار 2.3.0</p>
+                        </div>
+                    </div>
+                    
+                    <p class="mb-6">
+                        هذا المحاكي هو واجهة تشبه برامج RAT (أداة إدارة عن بُعد) ولكن لأغراض تعليمية فقط. تم تصميمه لمساعدة الباحثين الأمنيين واختبار الأنظمة على فهم كيفية عمل هذه البرامج من الناحية الوظيفية وزيادة الوعي الأمني.
+                    </p>
+                    
+                    <div class="mb-6 p-4 bg-gray-900 rounded-lg">
+                        <h3 class="font-semibold text-lg mb-3 text-center">تنويه أمني هام</h3>
+                        <p class="text-center text-sm">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 inline-block text-yellow-500 mr-1"></i>
+                            هذا التطبيق لا ينفذ أي هجمات حقيقية ولا يقوم بأي عمليات ضارة. جميع الوظائف وهمية ولا تتصل بأي سيرفرات خارجية. تم إنشاء هذا المحاكي لأغراض تعليمية فقط.
+                        </p>
+                    </div>
+                    
+                    <h3 class="font-semibold text-lg mb-3">المميزات:</h3>
+                    <ul class="list-disc pl-6 mb-6 space-y-2">
+                        <li>واجهة تحكم كاملة لمحاكاة برامج RAT</li>
+                        <li>لوحة تحكم مع إحصاءات وهمية</li>
+                        <li>أنواع مختلفة من الهجمات المحاكاة</li>
+                        <li>إدارة الأجهزة المتصلة</li>
+                        <li>طرفية أوامر تفاعلية</li>
+                        <li>وظيفة سحب بيانات تمثيلية</li>
+                        <li>تصميم داكن مع تأثيرات HUD حديثة</li>
+                    </ul>
+                    
+                    <h3 class="font-semibold text-lg mb-3">التقنيات المستخدمة:</h3>
+                    <div class="flex flex-wrap gap-2 mb-6">
+                        <span class="px-3 py-1 bg-blue-900 bg-opacity-30 text-blue-300 rounded-lg">Tailwind CSS</span>
+                        <span class="px-3 py-1 bg-purple-900 bg-opacity-30 text-purple-300 rounded-lg">Framer Motion</span>
+                        <span class="px-3 py-1 bg-green-900 bg-opacity-30 text-green-300 rounded-lg">Lucide Icons</span>
+                        <span class="px-3 py-1 bg-yellow-900 bg-opacity-30 text-yellow-300 rounded-lg">JavaScript</span>
+                    </div>
+                    
+                    <div class="text-center pt-4 border-t border-dark-border">
+                        <p class="text-gray-500">© 2023 RAT Simulator - جميع الحقوق محفوظة. لأغراض تعليمية فقط.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+        
+        // تهيئة المتغيرات
+        let activeAttacks = 3;
+        let activeDevices = 8;
+        let exfiltrationProgress = 42;
+        let exfiltrationSize = 1.2;
+        let devices = [
+            { id: 1, name: "Windows-PC", ip: "192.168.1.5", os: "Windows 10 Pro", online: true, cpu: 45, ram: 62 },
+            { id: 2, name: "Samsung-Galaxy", ip: "192.168.1.7", os: "Android 12", online: true, battery: 78, ram: 35 },
+            { id: 3, name: "MacBook-Pro", ip: "192.168.1.12", os: "macOS Monterey", online: false },
+            { id: 4, name: "Office-PC", ip: "192.168.1.15", os: "Windows 11", online: true, cpu: 32, ram: 45 },
+            { id: 5, name: "iPhone-13", ip: "192.168.1.22", os: "iOS 16", online: true, battery: 54, ram: 68 }
+        ];
+        
+        // تهيئة الطرفية
+        function initTerminal() {
+            const terminal = document.getElementById('terminalOutput');
+            terminal.innerHTML = `
+                <div class="mb-2">$ <span class="text-white">system_status --all</span></div>
+                <div class="ml-4 mb-4">
+                    <div>النظام: RAT Simulator v2.3.0</div>
+                    <div>الحالة: نشط</div>
+                    <div>الأجهزة المتصلة: ${activeDevices}</div>
+                    <div>الهجمات النشطة: ${activeAttacks}</div>
+                    <div>الذاكرة المستخدمة: 42%</div>
+                    <div>آخر تحديث: 2023-10-15</div>
+                </div>
+                
+                <div class="mb-2">$ <span class="text-white">list_devices</span></div>
+                <div class="ml-4 mb-4">
+                    ${devices.filter(d => d.online).map(d => `<div>${d.id}. ${d.name} (${d.ip}) [Online]</div>`).join('')}
+                    ${devices.filter(d => !d.online).map(d => `<div>${d.id}. ${d.name} (${d.ip}) [Offline]</div>`).join('')}
+                </div>
+                
+                <div class="mb-2">$ <span class="text-white">start_attack --type ddos --target example.com --duration 120</span></div>
+                <div class="ml-4 mb-4">
+                    <div>جاري بدء هجوم DDoS على example.com</div>
+                    <div class="flex items-center">
+                        <div class="w-48 h-1 bg-gray-700 rounded-full mr-2">
+                            <div class="h-1 bg-red-500 rounded-full progress-bar" style="width: 75%"></div>
+                        </div>
+                        <span>75%</span>
+                    </div>
+                    <div>تم إرسال 1,245,879 طلب</div>
+                    <div>الوقت المتبقي: 32 ثانية</div>
+                </div>
+                
+                <div class="mb-2">$ <span class="text-white">_</span></div>
+            `;
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+        
+        // تهيئة الأجهزة
+        function initDevices() {
+            const container = document.getElementById('devicesContainer');
+            container.innerHTML = '';
+            
+            devices.forEach(device => {
+                const deviceCard = document.createElement('div');
+                deviceCard.className = 'device-card bg-dark-panel p-5 rounded-xl';
+                deviceCard.innerHTML = `
+                    <div class="flex items-start mb-4">
+                        <div class="p-2 ${device.os.includes('Windows') ? 'bg-blue-900' : device.os.includes('Android') ? 'bg-green-900' : device.os.includes('macOS') ? 'bg-yellow-900' : 'bg-purple-900'} bg-opacity-30 rounded-lg mr-3">
+                            <i data-lucide="${device.os.includes('Android') || device.os.includes('iOS') ? 'smartphone' : 'monitor'}" class="${device.os.includes('Windows') ? 'text-primary' : device.os.includes('Android') ? 'text-success' : device.os.includes('macOS') ? 'text-yellow-500' : 'text-purple-500'} w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold">${device.name} (${device.ip})</h3>
+                            <p class="text-sm text-gray-400">${device.os}</p>
+                        </div>
+                        <div class="ml-auto">
+                            <span class="text-xs px-2 py-1 ${device.online ? 'bg-success bg-opacity-20 text-success' : 'bg-danger bg-opacity-20 text-danger'} rounded">${device.online ? 'متصل' : 'غير متصل'}</span>
+                        </div>
+                    </div>
+                    ${device.online ? `
+                        <div class="flex justify-between text-sm mb-3">
+                            <span>${device.cpu ? `المعالج: <span class="text-primary">${device.cpu}%</span>` : `البطارية: <span class="text-primary">${device.battery}%</span>`}</span>
+                            <span>الذاكرة: <span class="text-primary">${device.ram}%</span></span>
+                        </div>
+                        <div class="w-full bg-dark-bg h-2 rounded-full mb-4">
+                            <div class="${device.cpu ? 'bg-primary' : 'bg-success'} h-2 rounded-full" style="width: ${device.cpu || device.battery}%"></div>
+                        </div>
+                        <div class="flex justify-between">
+                            <button class="text-xs px-3 py-1 bg-dark-bg border border-primary text-primary rounded-lg hover:bg-primary hover:text-white transition" onclick="showDeviceDetails(${device.id})">تفاصيل</button>
+                            <button class="text-xs px-3 py-1 bg-dark-bg border border-danger text-danger rounded-lg hover:bg-danger hover:text-white transition" onclick="disconnectDevice(${device.id})">قطع الاتصال</button>
+                            <button class="text-xs px-3 py-1 bg-dark-bg border border-success text-success rounded-lg hover:bg-success hover:text-white transition" onclick="exfiltrateDevice(${device.id})">سحب بيانات</button>
+                        </div>
+                    ` : `
+                        <div class="flex justify-between text-sm mb-3">
+                            <span class="text-gray-500">آخر اتصال: ${Math.floor(Math.random() * 12) + 1} ساعات</span>
+                            <span class="text-gray-500">الإصدار: 2.3.0</span>
+                        </div>
+                        <div class="w-full bg-dark-bg h-2 rounded-full mb-4">
+                            <div class="bg-gray-600 h-2 rounded-full" style="width: 0%"></div>
+                        </div>
+                        <div class="flex justify-between">
+                            <button class="text-xs px-3 py-1 bg-dark-bg border border-gray-500 text-gray-300 rounded-lg" onclick="showDeviceDetails(${device.id})">تفاصيل</button>
+                            <button class="text-xs px-3 py-1 bg-dark-bg border border-gray-500 text-gray-300 rounded-lg" onclick="reconnectDevice(${device.id})">إعادة الاتصال</button>
+                        </div>
+                    `}
+                `;
+                container.appendChild(deviceCard);
+            });
+        }
+        
+        // إضافة سجل جديد
+        function addLog(type, message) {
+            const logContainer = document.getElementById('systemLogs');
+            const types = {
+                'system': {text: 'نظام', color: 'text-primary'},
+                'success': {text: 'نجاح', color: 'text-success'},
+                'warning': {text: 'تحذير', color: 'text-yellow-500'},
+                'danger': {text: 'خطر', color: 'text-danger'},
+                'info': {text: 'معلومات', color: 'text-blue-400'}
+            };
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `
+                <div class="text-sm flex justify-between">
+                    <span class="${types[type].color}">[${types[type].text.toUpperCase()}]</span>
+                    <span class="text-gray-500">الآن</span>
+                </div>
+                <p class="text-sm mt-1">${message}</p>
+            `;
+            
+            if (logContainer.children.length > 4) {
+                logContainer.removeChild(logContainer.firstChild);
+            }
+            
+            logContainer.appendChild(logEntry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            
+            // مؤثر صوتي
+            playSound('notification');
+        }
+        
+        // تشغيل هجوم
+        function launchAttack() {
+            const type = document.getElementById('attackType').value;
+            const target = document.getElementById('attackTarget').value || 'example.com';
+            const duration = document.getElementById('attackDuration').value;
+            const intensity = document.getElementById('attackIntensity').value;
+            
+            if (type === 'اختر نوع الهجوم...') {
+                showNotification('danger', 'يجب تحديد نوع الهجوم');
+                return;
+            }
+            
+            if (!target) {
+                showNotification('danger', 'يجب تحديد هدف للهجوم');
+                return;
+            }
+            
+            // مؤثرات بصرية
+            const attackAnim = document.getElementById('attackAnimation');
+            attackAnim.style.display = 'block';
+            attackAnim.style.background = 'radial-gradient(circle, transparent 10%, rgba(239, 68, 68, 0.2) 20%, transparent 30%)';
+            
+            setTimeout(() => {
+                attackAnim.style.display = 'none';
+            }, 500);
+            
+            // زيادة عدد الهجمات النشطة
+            activeAttacks++;
+            document.getElementById('activeAttacks').textContent = activeAttacks;
+            
+            // إضافة سجل
+            addLog('danger', `بدأ هجوم ${type} على ${target} لمدة ${duration} ثانية`);
+            
+            // عرض إشعار
+            showNotification('success', `بدأ الهجوم على ${target} بنجاح`);
+            
+            // مؤثر صوتي
+            playSound('attack');
+            
+            // تحديث الطرفية
+            addTerminalCommand(`start_attack --type ${type.replace(' ', '_')} --target ${target} --duration ${duration}`);
+        }
+        
+        // إيقاف الهجوم
+        function stopAttack(type) {
+            if (activeAttacks > 0) activeAttacks--;
+            document.getElementById('activeAttacks').textContent = activeAttacks;
+            
+            addLog('info', `تم إيقاف هجوم ${type}`);
+            showNotification('info', `تم إيقاف هجوم ${type}`);
+            playSound('stop');
+        }
+        
+        // بدء هجوم
+        function startAttack(type) {
+            activeAttacks++;
+            document.getElementById('activeAttacks').textContent = activeAttacks;
+            
+            addLog('danger', `بدأ هجوم ${type}`);
+            showNotification('success', `بدأ الهجوم بنجاح`);
+            playSound('start');
+        }
+        
+        // عرض بيانات Keylogger
+        function showKeyloggerData() {
+            const passwords = ['admin123', 'password', '123456', 'qwerty', 'letmein'];
+            const emails = ['user@example.com', 'admin@company.com', 'test@gmail.com'];
+            const creditCards = ['**** **** **** 1234', '**** **** **** 5678'];
+            
+            const logs = [
+                'تم تسجيل الدخول إلى حساب Facebook',
+                'زيارة موقع Amazon.com',
+                'بحث عن "كيفية اختراق الأنظمة"',
+                'تسجيل الدخول إلى Gmail',
+                'كتابة رسالة بريد إلكتروني'
+            ];
+            
+            let content = `
+                <div class="bg-dark-panel p-4 rounded-lg border border-purple-500">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-400">بيانات تسجيل الضغطات</h3>
+                    <div class="mb-4">
+                        <h4 class="font-medium text-gray-300 mb-2">كلمات المرور المسجلة:</h4>
+                        <div class="flex flex-wrap gap-2">
+                            ${passwords.map(p => `<span class="hacker-text">${p}</span>`).join('')}
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <h4 class="font-medium text-gray-300 mb-2">البريد الإلكتروني:</h4>
+                        <div class="flex flex-wrap gap-2">
+                            ${emails.map(e => `<span class="hacker-text">${e}</span>`).join('')}
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <h4 class="font-medium text-gray-300 mb-2">سجلات النشاط:</h4>
+                        <ul class="list-disc pl-5 text-sm">
+                            ${logs.map(l => `<li>${l}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `;
+            
+            showNotification('info', 'تم تحميل بيانات تسجيل الضغطات');
+            addTerminalCommand('show_keylogger_data');
+            playSound('data');
+            
+            // يمكنك عرض هذا المحتوى في نافذة منبثقة أو في لوحة جانبية
+            // هنا سنعرضه فقط في الإشعارات كتجربة بسيطة
+            document.getElementById('systemLogs').innerHTML += `
+                <div class="log-entry">
+                    <div class="text-sm flex justify-between">
+                        <span class="text-purple-500">[KEYLOGGER]</span>
+                        <span class="text-gray-500">الآن</span>
+                    </div>
+                    <div class="text-sm mt-1">${content}</div>
+                </div>
+            `;
+        }
+        
+        // إضافة أمر جديد للطرفية
+        function addTerminalCommand(command) {
+            const terminal = document.getElementById('terminalOutput');
+            const newCommand = document.createElement('div');
+            newCommand.className = 'mb-2';
+            newCommand.innerHTML = `$ <span class="text-white">${command}</span>`;
+            
+            const response = document.createElement('div');
+            response.className = 'ml-4 mb-4';
+            
+            if (command.startsWith('start_attack')) {
+                response.innerHTML = `
+                    <div>جاري بدء الهجوم...</div>
+                    <div class="flex items-center mt-2">
+                        <div class="w-48 h-1 bg-gray-700 rounded-full mr-2">
+                            <div class="h-1 bg-red-500 rounded-full progress-bar" style="width: 0%" id="attackProgressBar"></div>
+                        </div>
+                        <span id="attackProgressText">0%</span>
+                    </div>
+                `;
+                
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += 5;
+                    document.getElementById('attackProgressBar').style.width = `${progress}%`;
+                    document.getElementById('attackProgressText').textContent = `${progress}%`;
+                    
+                    if (progress >= 100) {
+                        clearInterval(interval);
+                        response.innerHTML += `<div class="mt-2 text-success">اكتمل الهجوم بنجاح</div>`;
+                        terminal.scrollTop = terminal.scrollHeight;
+                    }
+                }, 200);
+            }
+            else if (command === 'show_keylogger_data') {
+                response.innerHTML = `
+                    <div>جاري تحميل بيانات تسجيل الضغطات...</div>
+                    <div class="code-block mt-3">
+                        <div>user: admin</div>
+                        <div>pass: ********</div>
+                        <div>last_login: 2023-10-15 14:30:22</div>
+                        <div>activity: [Facebook, Gmail, Amazon]</div>
+                    </div>
+                `;
+            }
+            else if (command === 'system_status') {
+                response.innerHTML = `
+                    <div>النظام: RAT Simulator v2.3.0</div>
+                    <div>الحالة: نشط</div>
+                    <div>الأجهزة المتصلة: ${activeDevices}</div>
+                    <div>الهجمات النشطة: ${activeAttacks}</div>
+                `;
+            }
+            else {
+                response.innerHTML = `<div class="text-danger">خطأ: أمر غير معروف</div>`;
+            }
+            
+            terminal.appendChild(newCommand);
+            terminal.appendChild(response);
+            
+            const inputLine = document.createElement('div');
+            inputLine.className = 'mb-2';
+            inputLine.innerHTML = `$ <span class="text-white">_</span>`;
+            terminal.appendChild(inputLine);
+            
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+        
+        // بدء سحب البيانات
+        function startExfiltration() {
+            let progress = exfiltrationProgress;
+            const bar = document.getElementById('exfiltrationBar');
+            const progressText = document.getElementById('exfiltrationProgress');
+            const sizeText = document.getElementById('exfiltratedSize');
+            
+            const interval = setInterval(() => {
+                progress += 2;
+                if (progress > 100) progress = 100;
+                
+                bar.style.width = `${progress}%`;
+                progressText.textContent = `${progress}%`;
+                sizeText.textContent = `${(exfiltrationSize * progress / 42).toFixed(1)} GB`;
+                
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    addLog('success', 'اكتمل سحب البيانات بنجاح');
+                    showNotification('success', 'اكتمل سحب البيانات');
+                    playSound('complete');
+                }
+            }, 300);
+        }
+        
+        // إلغاء سحب البيانات
+        function cancelExfiltration() {
+            showNotification('info', 'تم إلغاء عملية سحب البيانات');
+            playSound('cancel');
+        }
+        
+        // عرض تفاصيل الجهاز
+        function showDeviceDetails(deviceId) {
+            const device = devices.find(d => d.id === deviceId);
+            let details = `
+                <div class="bg-dark-panel p-4 rounded-lg border border-primary">
+                    <h3 class="text-lg font-semibold mb-3 text-primary">تفاصيل الجهاز</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><span class="text-gray-400">الاسم:</span> ${device.name}</div>
+                        <div><span class="text-gray-400">IP:</span> ${device.ip}</div>
+                        <div><span class="text-gray-400">نظام التشغيل:</span> ${device.os}</div>
+                        <div><span class="text-gray-400">الحالة:</span> ${device.online ? '<span class="text-success">متصل</span>' : '<span class="text-danger">غير متصل</span>'}</div>
+                        ${device.online ? `
+                            <div><span class="text-gray-400">المعالج:</span> ${device.cpu || 'N/A'}%</div>
+                            <div><span class="text-gray-400">الذاكرة:</span> ${device.ram || 'N/A'}%</div>
+                            <div><span class="text-gray-400">البطارية:</span> ${device.battery || 'N/A'}%</div>
+                        ` : `
+                            <div><span class="text-gray-400">آخر اتصال:</span> ${Math.floor(Math.random() * 12) + 1} ساعات</div>
+                        `}
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-medium text-gray-300 mb-2">المعلومات الفنية:</h4>
+                        <div class="code-block">
+                            <div>CPU: ${device.os.includes('Windows') ? 'Intel i5-10400F' : device.os.includes('Android') ? 'Snapdragon 888' : 'Apple M1'}</div>
+                            <div>RAM: ${device.os.includes('Android') ? '8GB' : '16GB'}</div>
+                            <div>Storage: ${device.os.includes('Windows') ? '512GB SSD' : '256GB SSD'}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            showNotification('info', `تفاصيل ${device.name}`);
+            addLog('info', `عرض تفاصيل الجهاز: ${device.name} (${device.ip})`);
+        }
+        
+        // قطع اتصال الجهاز
+        function disconnectDevice(deviceId) {
+            const device = devices.find(d => d.id === deviceId);
+            if (device && device.online) {
+                device.online = false;
+                activeDevices--;
+                document.getElementById('activeDevices').textContent = activeDevices;
+                initDevices();
+                addLog('warning', `تم قطع اتصال الجهاز: ${device.name} (${device.ip})`);
+                showNotification('warning', `تم قطع اتصال ${device.name}`);
+                playSound('disconnect');
+            }
+        }
+        
+        // إعادة اتصال الجهاز
+        function reconnectDevice(deviceId) {
+            const device = devices.find(d => d.id === deviceId);
+            if (device && !device.online) {
+                device.online = true;
+                activeDevices++;
+                document.getElementById('activeDevices').textContent = activeDevices;
+                initDevices();
+                addLog('success', `تم إعادة اتصال الجهاز: ${device.name} (${device.ip})`);
+                showNotification('success', `تم إعادة اتصال ${device.name}`);
+                playSound('connect');
+            }
+        }
+        
+        // سحب بيانات من جهاز
+        function exfiltrateDevice(deviceId) {
+            const device = devices.find(d => d.id === deviceId);
+            if (device && device.online) {
+                showNotification('info', `بدء سحب البيانات من ${device.name}`);
+                addLog('info', `بدء سحب البيانات من الجهاز: ${device.name} (${device.ip})`);
+                playSound('start');
+                
+                // تحديث قسم سحب البيانات
+                document.getElementById('exfiltrationBar').style.width = '0%';
+                document.getElementById('exfiltrationProgress').textContent = '0%';
+                document.getElementById('exfiltratedSize').textContent = '0.0 GB';
+                startExfiltration();
+            }
+        }
+        
+        // إضافة جهاز جديد
+        function addNewDevice() {
+            const newDevice = {
+                id: devices.length + 1,
+                name: `Device-${Math.floor(Math.random() * 1000)}`,
+                ip: `192.168.1.${Math.floor(Math.random() * 100) + 50}`,
+                os: ['Windows 10', 'Android 13', 'iOS 16', 'macOS Ventura'][Math.floor(Math.random() * 4)],
+                online: true,
+                cpu: Math.floor(Math.random() * 60) + 20,
+                ram: Math.floor(Math.random() * 70) + 20
+            };
+            
+            devices.push(newDevice);
+            activeDevices++;
+            document.getElementById('activeDevices').textContent = activeDevices;
+            initDevices();
+            
+            addLog('system', `تم اكتشاف جهاز جديد: ${newDevice.name} (${newDevice.ip})`);
+            showNotification('success', `تم إضافة جهاز جديد`);
+            playSound('new');
+        }
+        
+        // تحديث الأجهزة
+        function refreshDevices() {
+            // تغيير حالة بعض الأجهزة عشوائياً
+            devices.forEach(device => {
+                if (Math.random() > 0.7) {
+                    device.online = !device.online;
+                    if (device.online) activeDevices++;
+                    else activeDevices--;
+                }
+                
+                if (device.online) {
+                    if (device.cpu) device.cpu = Math.max(10, Math.min(90, device.cpu + (Math.random() * 20 - 10)));
+                    if (device.ram) device.ram = Math.max(15, Math.min(85, device.ram + (Math.random() * 15 - 7)));
+                    if (device.battery) device.battery = Math.max(5, device.battery - (Math.random() * 5)));
+                }
+            });
+            
+            document.getElementById('activeDevices').textContent = activeDevices;
+            initDevices();
+            
+            addLog('info', 'تم تحديث حالة الأجهزة');
+            showNotification('info', 'تم تحديث الأجهزة');
+            playSound('refresh');
+        }
+        
+        // إضافة سجل عشوائي
+        function addRandomLog() {
+            const logs = [
+                {type: 'system', msg: 'تم تحديث النظام إلى الإصدار 2.3.1'},
+                {type: 'success', msg: 'اكتمل هجوم DDoS على example.com بنجاح'},
+                {type: 'warning', msg: 'انخفاض في سرعة الشبكة على جهاز 192.168.1.5'},
+                {type: 'info', msg: 'جاري تحليل البيانات المسربة'},
+                {type: 'danger', msg: 'تم اكتشاف محاولة قطع اتصال'}
+            ];
+            
+            const randomLog = logs[Math.floor(Math.random() * logs.length)];
+            addLog(randomLog.type, randomLog.msg);
+        }
+        
+        // عرض إشعار
+        function showNotification(type, message) {
+            const types = {
+                'success': 'bg-green-900 border-green-700 text-green-300',
+                'danger': 'bg-red-900 border-red-700 text-red-300',
+                'info': 'bg-blue-900 border-blue-700 text-blue-300',
+                'warning': 'bg-yellow-900 border-yellow-700 text-yellow-300'
+            };
+            
+            const notification = document.createElement('div');
+            notification.className = `notification p-4 rounded-lg border ${types[type]} flex items-center`;
+            notification.innerHTML = `
+                <i data-lucide="${type === 'success' ? 'check-circle' : type === 'danger' ? 'alert-circle' : type === 'warning' ? 'alert-triangle' : 'info'}" class="w-5 h-5 mr-2"></i>
+                <span>${message}</span>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+        
+        // تشغيل صوت
+        function playSound(type) {
+            // في تطبيق حقيقي، سيتم تشغيل ملفات صوتية
+            // هنا نكتفي بعرض رسالة في الكونسول
+            console.log(`تشغيل صوت: ${type}`);
+        }
+        
+        // تهيئة الصفحة عند التحميل
+        window.onload = function() {
+            initTerminal();
+            initDevices();
+            
+            // إعداد استجابة الطرفية للأوامر
+            document.getElementById('terminalInput').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    const command = this.value.trim();
+                    if (command) {
+                        addTerminalCommand(command);
+                        this.value = '';
+                    }
+                }
+            });
+            
+            // إضافة سجلات عشوائية بشكل دوري
+            setInterval(addRandomLog, 15000);
+        };
+    </script>
+</body>
+</html>
